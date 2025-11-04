@@ -1,0 +1,295 @@
+# import numpy as np
+# import matplotlib.pyplot as plt
+# import sys
+# import os
+
+# # Thêm thư mục gốc (Full_Project) vào sys.path
+# sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+# from src.line_extraction import LineExtraction
+# from src.icp_point2line import Point2Line_ICP
+# from data.data_loader import load_data_file
+
+
+# def extract_lines_from_scan(scan_points, robot_position=np.array([0, 0])):
+#     """
+#     Extract line segments from a scan
+    
+#     Args:
+#         scan_points: Nx2 array of points [x, y]
+#         robot_position: robot position [x, y]
+    
+#     Returns:
+#         List of line segments
+#     """
+#     line_extractor = LineExtraction()
+    
+#     # Convert cartesian points to LASERPOINTS format
+#     line_extractor.LASERPOINTS = scan_points
+#     line_extractor.NP = len(scan_points) - 1
+    
+#     print(f"Total points: {len(scan_points)}")
+    
+#     # Detect seed segments
+#     seed_segments = line_extractor.detect_seed_segment(robot_position, start_index=0)
+#     print(f"Found {len(seed_segments)} seed segments")
+    
+#     # Grow seed segments into line segments
+#     line_extractor.LINE_SEGMENTS = []
+#     for seed in seed_segments:
+#         line_extractor.seed_segment_growing(seed)
+    
+#     print(f"Grown {len(line_extractor.LINE_SEGMENTS)} line segments")
+    
+#     # Process overlapping regions
+#     if len(line_extractor.LINE_SEGMENTS) > 1:
+#         line_extractor.overlap_region_processing(len(line_extractor.LINE_SEGMENTS))
+#         print(f"After overlap processing: {len(line_extractor.LINE_SEGMENTS)} segments")
+    
+#     # Merge adjacent lines
+#     line_extractor.merge_adjacent_lines()
+#     print(f"After merging: {len(line_extractor.LINE_SEGMENTS)} segments")
+    
+#     # Filter short segments
+#     line_extractor.filter_short_segments()
+#     print(f"After filtering: {len(line_extractor.LINE_SEGMENTS)} segments")
+    
+#     # Generate line endpoints
+#     line_endpoints = line_extractor.generate()
+    
+#     return line_extractor.LINE_SEGMENTS, line_endpoints
+
+
+# def visualize_results(global_points, local_points, global_lines, 
+#                      initial_pose, corrected_pose, matched_pairs):
+#     """
+#     Visualize the ICP matching results
+#     """
+#     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 8))
+    
+#     # === Left plot: Before ICP ===
+#     ax1.set_title('Before ICP Matching', fontsize=14, fontweight='bold')
+#     ax1.set_xlabel('X (mm)')
+#     ax1.set_ylabel('Y (mm)')
+#     ax1.axis('equal')
+#     ax1.grid(True, alpha=0.3)
+    
+#     # Plot global scan points
+#     ax1.scatter(global_points[:, 0], global_points[:, 1], 
+#                c='blue', s=2, alpha=0.3, label='Global scan')
+    
+#     # Plot global lines
+#     for line in global_lines:
+#         if 'p1' in line and 'p2' in line:
+#             p1, p2 = line['p1'], line['p2']
+#             ax1.plot([p1[0], p2[0]], [p1[1], p2[1]], 
+#                     'b-', linewidth=2, alpha=0.7)
+    
+#     # Transform local points with initial pose
+#     x, y, theta = initial_pose
+#     local_transformed_initial = Point2Line_ICP.transform_points(
+#         local_points, x, y, theta)
+    
+#     ax1.scatter(local_transformed_initial[:, 0], local_transformed_initial[:, 1],
+#                c='red', s=2, alpha=0.5, label='Local scan (initial)')
+    
+#     # Plot robot positions
+#     ax1.plot(0, 0, 'bo', markersize=10, label='Global robot')
+#     ax1.plot(x, y, 'ro', markersize=10, label='Local robot (initial)')
+    
+#     # Plot robot orientation
+#     ax1.arrow(0, 0, 500*np.cos(0), 500*np.sin(0), 
+#              head_width=100, head_length=150, fc='blue', ec='blue', alpha=0.5)
+#     ax1.arrow(x, y, 500*np.cos(theta), 500*np.sin(theta),
+#              head_width=100, head_length=150, fc='red', ec='red', alpha=0.5)
+    
+#     ax1.legend(loc='upper right')
+    
+#     # === Right plot: After ICP ===
+#     ax2.set_title('After ICP Matching', fontsize=14, fontweight='bold')
+#     ax2.set_xlabel('X (mm)')
+#     ax2.set_ylabel('Y (mm)')
+#     ax2.axis('equal')
+#     ax2.grid(True, alpha=0.3)
+    
+#     # Plot global scan points
+#     ax2.scatter(global_points[:, 0], global_points[:, 1],
+#                c='blue', s=2, alpha=0.3, label='Global scan')
+    
+#     # Plot global lines
+#     for line in global_lines:
+#         if 'p1' in line and 'p2' in line:
+#             p1, p2 = line['p1'], line['p2']
+#             ax2.plot([p1[0], p2[0]], [p1[1], p2[1]],
+#                     'b-', linewidth=2, alpha=0.7)
+    
+#     # Transform local points with corrected pose
+#     x_corr, y_corr, theta_corr = corrected_pose
+#     local_transformed_corrected = Point2Line_ICP.transform_points(
+#         local_points, x_corr, y_corr, theta_corr)
+    
+#     ax2.scatter(local_transformed_corrected[:, 0], local_transformed_corrected[:, 1],
+#                c='green', s=2, alpha=0.5, label='Local scan (corrected)')
+    
+#     # Plot matched pairs
+#     if matched_pairs:
+#         for local_pt, projection_pt, _, _ in matched_pairs:
+#             ax2.plot([local_pt[0], projection_pt[0]], 
+#                     [local_pt[1], projection_pt[1]],
+#                     'y-', linewidth=0.5, alpha=0.3)
+    
+#     # Plot robot positions
+#     ax2.plot(0, 0, 'bo', markersize=10, label='Global robot')
+#     ax2.plot(x_corr, y_corr, 'go', markersize=10, label='Local robot (corrected)')
+    
+#     # Plot robot orientations
+#     ax2.arrow(0, 0, 500*np.cos(0), 500*np.sin(0),
+#              head_width=100, head_length=150, fc='blue', ec='blue', alpha=0.5)
+#     ax2.arrow(x_corr, y_corr, 500*np.cos(theta_corr), 500*np.sin(theta_corr),
+#              head_width=100, head_length=150, fc='green', ec='green', alpha=0.5)
+    
+#     ax2.legend(loc='upper right')
+    
+#     plt.tight_layout()
+#     plt.show()
+
+
+# def main():
+#     print("=" * 60)
+#     print("ICP Point-to-Line Scan Matching Demo")
+#     print("=" * 60)
+    
+#     # === Load scan data ===
+#     print("\n[1] Loading scan data...")
+#     data_folder = os.path.join(os.path.dirname(__file__), '..', 'data')
+#     data_folder = os.path.abspath(data_folder)
+
+    
+#     # Load two consecutive scans
+#     scan0_path = os.path.join(data_folder, 'scan10.txt')
+#     scan1_path = os.path.join(data_folder, 'scan11.txt')
+    
+#     if not os.path.exists(scan0_path) or not os.path.exists(scan1_path):
+#         print(f"Error: Data files not found!")
+#         print(f"Please ensure scan0.txt and scan1.txt exist in: {data_folder}")
+#         return
+    
+#     global_scan = load_data_file(scan0_path)  # Reference scan (global map)
+#     local_scan = load_data_file(scan1_path)   # Current scan (local map)
+    
+#     print(f"   - Global scan (scan0): {len(global_scan)} points")
+#     print(f"   - Local scan (scan1): {len(local_scan)} points")
+    
+#     # === Extract lines from global scan ===
+#     print("\n[2] Extracting lines from global scan (scan0)...")
+#     robot_position_global = np.array([0, 0])
+#     global_lines, global_line_endpoints = extract_lines_from_scan(
+#         global_scan, robot_position_global)
+    
+#     if len(global_lines) == 0:
+#         print("Error: No lines extracted from global scan!")
+#         return
+    
+#     print(f"\n   Extracted {len(global_lines)} lines from global scan")
+#     for i, line in enumerate(global_lines):
+#         p1, p2 = line['p1'], line['p2']
+#         length = np.linalg.norm(p2 - p1)
+#         print(f"   Line {i+1}: {line['number_of_points']} points, "
+#               f"length: {length:.1f} mm")
+    
+#     # === Set initial pose estimate ===
+#     print("\n[3] Setting initial pose estimate...")
+#     # Assume robot moved slightly between scans
+#     # You can adjust these values based on expected motion
+#     initial_pose = np.array([0.0, 0.0, np.deg2rad(0)])  # [x, y, theta]
+#     print(f"   Initial pose: x={initial_pose[0]:.1f} mm, "
+#           f"y={initial_pose[1]:.1f} mm, theta={np.rad2deg(initial_pose[2]):.2f}°")
+    
+#     # === Perform ICP matching ===
+#     print("\n[4] Performing ICP point-to-line matching...")
+#     icp = Point2Line_ICP(
+#         distance_threshold=200,  # 500 mm
+#         max_iteration=50,
+#         error_threshold=20       # 20 mm
+#     )
+    
+#     corrected_pose, final_error, num_iterations = icp.match(
+#         local_scan, global_lines, initial_pose)
+    
+#     # === Display results ===
+#     print("\n" + "=" * 60)
+#     print("ICP MATCHING RESULTS")
+#     print("=" * 60)
+#     print(f"Number of iterations: {num_iterations}")
+#     print(f"Final error: {final_error:.2f} mm")
+#     print(f"\nPose correction:")
+#     print(f"   Initial pose: x={initial_pose[0]:.1f}, "
+#           f"y={initial_pose[1]:.1f}, θ={np.rad2deg(initial_pose[2]):.2f}°")
+#     print(f"   Corrected pose: x={corrected_pose[0]:.1f}, "
+#           f"y={corrected_pose[1]:.1f}, θ={np.rad2deg(corrected_pose[2]):.2f}°")
+#     print(f"   Delta: Δx={corrected_pose[0]-initial_pose[0]:.1f}, "
+#           f"Δy={corrected_pose[1]-initial_pose[1]:.1f}, "
+#           f"Δθ={np.rad2deg(corrected_pose[2]-initial_pose[2]):.2f}°")
+#     print(f"\nMatched pairs: {len(icp.get_matched_pairs())}")
+#     print("=" * 60)
+    
+#     # === Visualize results ===
+#     print("\n[5] Visualizing results...")
+#     visualize_results(
+#         global_scan, local_scan, global_lines,
+#         initial_pose, corrected_pose, icp.get_matched_pairs())
+
+
+# if __name__ == "__main__":
+#     main()
+
+
+import numpy as np
+from algorithms import LineExtraction
+
+def run_line_extraction(data):
+    data = np.array(data, dtype=float)
+    angles = data[:, 0]
+    distances = data[:, 1]
+    local_robot_position = np.array([0.0, 0.0])
+
+    line_extractor = LineExtraction()
+    line_extractor.list_lidar_points([distances, angles, local_robot_position])
+
+    print("Detect seed segment ...")
+    seed_segment = line_extractor.detect_seed_segment(local_robot_position, start_index=0)
+    if len(seed_segment) == 0:
+        return np.empty((0, 4)), np.empty((0, 4))  # nếu không có gì thì trả mảng rỗng
+
+    # Mở rộng các seed segment
+    for idx, seed in enumerate(seed_segment):
+        line_segment_growing = line_extractor.seed_segment_growing(seed)
+        if line_segment_growing:
+            print(f"Seed {idx} mở rộng thành công")
+        else:
+            print(f"Seed {idx} không tạo thành line segment")
+
+    # Xử lý chồng lấp
+    if len(line_extractor.LINE_SEGMENTS) > 1:
+        print("\nXử lý vùng chồng lấp...")
+        line_extractor.overlap_region_processing(len(line_extractor.LINE_SEGMENTS))
+        print("Hoàn thành xử lý vùng chồng lấp")
+
+    # Endpoint của các đoạn line
+    print("\nTạo endpoint của line segment...")
+    line_endpoints = np.array(line_extractor.generate(), dtype=float)
+    print(f"Tạo {len(line_endpoints)} endpoint")
+
+    # Ép toàn bộ LINE_SEGMENTS sang numpy array (nếu có thể)
+    try:
+        line_segments = np.array(line_extractor.LINE_SEGMENTS, dtype=float)
+    except Exception:
+        # fallback: convert từng phần tử thủ công (nếu mỗi segment là list các điểm)
+        line_segments = [np.array(seg, dtype=float).tolist() for seg in line_extractor.LINE_SEGMENTS]
+
+    # Trả về tuple 2 phần: (LINE_SEGMENTS, ENDPOINTS)
+    return line_segments, line_endpoints
+
+
+if __name__ == "__main__":
+    result = run_line_extraction(data)
