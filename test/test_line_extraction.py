@@ -40,6 +40,37 @@ def read_lidar_data(filepath):
     return np.array(distances), np.array(angles)
 
 
+def read_lidar_data_matlab(filepath):
+    """
+    Đọc dữ liệu LIDAR từ file scan{i}.txt
+    
+    Returns:
+        tuple: (distances, angles) - mảng numpy chứa khoảng cách và góc
+    """
+    angles = []
+    distances = []
+    
+    with open(filepath, 'r') as f:
+        for line in f:
+            line = line.strip()
+            # Bỏ qua dòng comment và dòng trống
+            if not line or line.startswith('#'):
+                continue
+            
+            parts = line.split()
+            if len(parts) >= 2:
+                try:
+                    angle = float(parts[0])
+                    distance = float(parts[1])
+                    if distance < 6000:
+                        angles.append(np.radians(angle))  # Chuyển từ độ sang radian
+                        distances.append(distance)
+                except ValueError:
+                    continue
+    
+    return np.array(distances), np.array(angles)
+
+
 def plot_results(line_extractor, line_endpoints, distances, angles, robot_position):
     """
     Vẽ so sánh dữ liệu gốc và kết quả line extraction.
@@ -102,9 +133,12 @@ def run_line_extraction_test():
     """
     Chạy thuật toán line extraction với dữ liệu từ scan50.txt
     """
-    # Đường dẫn file dữ liệu
-    data_path = Path(__file__).parent.parent / "data" / "scan50.txt"
+    # Đường dẫn file dữ liệu (static data)
+    # data_path = Path(__file__).parent.parent / "data" / "static_data" / "scan25.txt"
     
+    # real data
+    data_path = Path(__file__).parent.parent / "data" / "real_data" / "lidar_scan_1.txt"
+
     if not data_path.exists():
         print(f"Lỗi: File {data_path} không tồn tại")
         return
@@ -112,7 +146,7 @@ def run_line_extraction_test():
     print(f"Đang đọc dữ liệu từ: {data_path}")
     
     # Đọc dữ liệu LIDAR
-    distances, angles = read_lidar_data(data_path)
+    distances, angles = read_lidar_data_matlab(data_path)
     print(f"Đã đọc {len(distances)} điểm từ file")
     
     # Vị trí robot (gốc tọa độ)

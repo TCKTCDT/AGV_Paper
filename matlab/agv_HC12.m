@@ -50,7 +50,7 @@ obj = struct('figure',[],...
 obj.a_value = zeros(1,NUM_LIDAR_POINTS);
 obj.d_value = zeros(1,NUM_LIDAR_POINTS); 
 
-% Gui-----------------------------------------------------------------------
+%% -------------- GUI ---------------- %%
 obj.figure = uifigure('Position', [500 200 360 410],'KeyReleaseFcn', @keyReleaseCallback,'KeyPressFcn',@keyPressCallback);
 
 % Graph creating------------------------------------------------------------
@@ -324,6 +324,10 @@ function action()
     end
 end
 
+
+
+
+
 % Add this global variable for buffering
 global data_buffer;
 data_buffer = uint8([]);
@@ -414,7 +418,7 @@ function read_data()
                     point_count = point_count + 1;
                 else
                     % Chỉ thêm nếu góc mới cách góc gần nhất ít nhất delta_angle
-                    if abs(obj.a_value(i+1) - angles(end)) >= 0.45
+                    if abs(obj.a_value(i+1) - angles(end)) >= 0.3 
                         angles = [angles; obj.a_value(i+1)];
                         distances = [distances; obj.d_value(i+1)];
                         timestamps = [timestamps; now()];
@@ -446,22 +450,70 @@ function read_data()
             alpha_values = linspace(0.5, 1.0, num_points)';
         end
         % fprintf('%.3f - Debug: Tổng số điểm trong bộ đệm: %d\n', toc, length(angles));
-        % --- In toàn bộ dữ liệu khi đủ 455 điểm ---
+        % --- In toàn bộ dữ liệu khi đủ 1000 điểm ---
         if length(angles) >= 855
             [angles, sort_idx] = sort(angles);             % angles được sắp xếp tăng dần
             distances   = distances(sort_idx);             % sắp xếp tương ứng
             timestamps  = timestamps(sort_idx);
             alpha_values = alpha_values(sort_idx);
             data = [angles, distances];
-            fprintf('%.3f - LIDAR đủ 455 điểm:\n', toc);
+            fprintf('%.3f - LIDAR đủ 1000 điểm:\n', toc);
             disp(table((1:length(angles))', angles, distances, ...
                 'VariableNames', {'Index', 'Angle_deg', 'Distance_mm'}));
+            % -- BẮT ĐẦU GHI FILE DỮ LIỆU --
+            try
+                % Xác định thư mục project (thư mục cha của thư mục chứa file này)
+                project_root = fileparts(fileparts(mfilename('fullpath')));
+                target_dir = fullfile(project_root, 'data', 'real_data');
+                % Tạo thư mục nếu chưa tồn tại
+                if ~exist(target_dir, 'dir')
+                    mkdir(target_dir);
+                end
+
+                % Tìm file theo mẫu lidar_scan_<n>.txt và lấy index lớn nhất
+                files = dir(fullfile(target_dir, 'lidar_scan_*.txt'));
+                max_idx = 0;
+                for k = 1:length(files)
+                    tk = regexp(files(k).name, '^lidar_scan_(\d+)\.txt$', 'tokens', 'once');
+                    if ~isempty(tk)
+                        idx = str2double(tk{1});
+                        if ~isnan(idx) && idx > max_idx
+                            max_idx = idx;
+                        end
+                    end
+                end
+                next_idx = max_idx + 1;
+                % Tên file theo index tiếp theo
+                fname = fullfile(target_dir, sprintf('lidar_scan_%d.txt', next_idx));
+
+                % Ghi ma trận 2 cột (angle, distance) phân cách tab
+                writematrix(data, fname, 'Delimiter', '\t');
+                fprintf('%.3f - Saved LIDAR data to %s\n', toc, fname);
+            catch err
+                fprintf('%.3f - Error saving LIDAR data: %s\n', toc, err.message);
+            end
+            % -- KẾT THÚC GHI FILE DỮ LIỆU --
             result = pyrunfile("algorithms/main.py", "result", "data", double(data));
-            disp(result);
-            % Xóa dữ liệu sau khi in (tùy ní muốn giữ hay reset)
+            % Truy cập kết quả
+            seed_segments = result{'seed_segments'};  % Python list -> MATLAB cell array
+            line_segments = result{'line_segments'};  % Python list -> MATLAB cell array
+            line_endpoints = double(result{'line_endpoints'});  % numpy array -> MATLAB matrix
+            
+            % Hiển thị thông tin
+            fprintf('Số seed segments: %d\n', length(seed_segments));
+            fprintf('Số line segments: %d\n', length(line_segments));
+            fprintf('Số line endpoints: %d\n', size(line_endpoints, 1));
+            
+            % Truy cập từng seed segment
+            for i = 1:length(seed_segments)
+                seed = seed_segments{i};
+                fprintf('Seed %d: start=%d, end=%d, points=%d\n', ...
+                    seed{'index'}, seed{'start_idx'}, seed{'end_idx'}, seed{'num_points'});
+            end
             angles = [];
             distances = [];
         end
+
 
         
         % Loại bỏ gói đã xử lý khỏi bộ đệm
@@ -738,7 +790,7 @@ function update_plot(~, ~)
     %read_data(); % đọc thêm điểm mới
 
     % Chỉ giữ lại 400 điểm cuối
-    num_show = 800;
+    num_show = 855;
     if length(angles) > num_show
         angles = angles(end-num_show+1:end);
         distances = distances(end-num_show+1:end);

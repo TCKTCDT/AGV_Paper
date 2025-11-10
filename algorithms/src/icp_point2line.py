@@ -188,7 +188,7 @@ class Point2Line_ICP():
           except np.linalg.LinAlgError:
                # Singular matrix, cannot solve
                return 0, 0, 0
-     
+      
      def compute_error(self, pairs):
           """
           Compute average error of all pairs

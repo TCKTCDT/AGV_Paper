@@ -460,25 +460,29 @@ function send_data( distance, direction, v, w)
         direction = max(min(direction, 65535), 0);
 
         % === CHUYỂN SANG BYTE ===
-        dist_bytes = typecast(uint16(round(distance)), 'uint8');   % uint16 → 2 byte
-        dir_bytes  = typecast(uint16(round(direction)), 'uint8');  % uint16 → 2 byte
+        dist_bytes = typecast(uint16(round(distance)), 'uint8');   % uint16 => 2 byte
+        dir_bytes  = typecast(uint16(round(direction)), 'uint8');  % uint16 => 2 byte
+        
+        v_int = int16(round(v * 10));   
+        w_int = int16(round(w * 10));
 
-        v_byte = uint8(round(v + 80));  % -100..100 → 0..200
-        w_byte = uint8(round(w + 80));
+        v_bytes = typecast(v_int, 'uint8');  % 2 byte, little-endian
+        w_bytes = typecast(w_int, 'uint8');  % 2 byte
 
-        % === TẠO GÓI 8 BYTE ===
+        % === TẠO GÓI 10 BYTE ===
+        % [0xAA] [dist:2] [dir:2] [w:2] [v:2] [0x55]
         val = uint8([ ...
-            170, ...                    % 0xAA
-            dist_bytes, ...             % distance (2 byte, little-endian)
-            dir_bytes, ...              % direction (2 byte)
-            w_byte, ...                 % w + 80
-            v_byte, ...                 % v + 80
-            85 ...                      % 0x55
+            170, ...           % 0xAA
+            dist_bytes, ...    % distance (2)
+            dir_bytes,  ...    % direction (2)
+            w_bytes,    ...    % w * 10 (2)
+            v_bytes,    ...    % v * 10 (2)
+            85 ...             % 0x55
         ]);
 
         % === GỬI ===
         write(connector.hc12, val, "uint8");
-        fprintf('Sent [AA %5d %5d %3d %3d 55]\n', distance, direction, w, v);
+        % fprintf('Sent [AA %5d %5d %3d %3d 55]\n', distance, direction, w, v);
 
     catch err
         last_error = "Send error: " + err.message;
@@ -557,8 +561,8 @@ end
     w = obj.angle.Value;
 
     send_data( target_distance,target_direction,v,w);
-    fprintf('Manual: sent v=%.1f, w=%.1f (direction=%.0f°, dist=%.0fmm)\n', ...
-        v, w, target_direction, target_distance);
+    % fprintf('Manual: sent v=%.1f, w=%.1f (direction=%.0f°, dist=%.0fmm)\n', ...
+       % v, w, target_direction, target_distance);
 
     % === ĐÁNH DẤU ĐÃ GỬI ===
     manual_command_sent = true;

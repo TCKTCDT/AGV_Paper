@@ -13,7 +13,7 @@ class LineExtraction:
         self.EPSILON = 30   # maximum orthorgonal distance from point to line
         self.DELTA   = 200  # maximum distance from point to point
         self.Kappa   = self.EPSILON * 2
-        self.LMIN    = 300  # Minimum length of line segment
+        self.LMIN    = 100  # Minimum length of line segment
         
         # Count variables
         self.NP = len(self.LASERPOINTS) - 1
@@ -329,7 +329,7 @@ class LineExtraction:
                 if len(distances) > 0:
                     max_distance = np.max(distances)
                 else:
-                    max_distance = 0  # hoặc np.nan, hoặc return sớm tùy logic của ní
+                    max_distance = 0  
 
                 
                 # Check if points are consistent (consecutive points are close)

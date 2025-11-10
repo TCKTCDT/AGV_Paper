@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 from data import *
 
 
-scan1_path = "data/scan0.txt"
-scan2_path = "data/scan1.txt"
+scan1_path = "data/static_data/scan0.txt"
+scan2_path = "data/static_data/scan1.txt"
 
 scan1 = load_data_file(scan1_path)
 scan2 = load_data_file(scan2_path)
