@@ -89,7 +89,7 @@ class Point2Line_ICP():
           
           # Transform local map to global map using current position
           x, y, theta = current_pose
-          # transformed_local_points = self.transform_points(local_points, x, y, theta)
+          transformed_local_points = self.transform_points(local_points, x, y, theta)
           
           # Find closest line in global map corresponding each point in local map
           for i, local_pt in enumerate(local_points):

@@ -13,7 +13,7 @@ class LineExtraction:
         self.EPSILON = 30   # maximum orthorgonal distance from point to line
         self.DELTA   = 200  # maximum distance from point to point
         self.Kappa   = self.EPSILON * 2
-        self.LMIN    = 100  # Minimum length of line segment
+        self.LMIN    = 300  # Minimum length of line segment
         
         # Count variables
         self.NP = len(self.LASERPOINTS) - 1
@@ -74,7 +74,7 @@ class LineExtraction:
         """
         data_mean = np.mean(data, axis=0)
         _, _, V = np.linalg.svd(data - data_mean)  # singular value decomposition
-        return -V[1, 0] * -1e4, V[1, 1] * 1e4, np.dot(data_mean, V[1]) * -1e4   # return coe a, b, c of fitting line
+        return -V[1, 0] * -1e2, V[1, 1] * 1e2, np.dot(data_mean, V[1]) * -1e2   # return coe a, b, c of fitting line
     
     # Function to update line coefficients after adding new point
     @staticmethod
@@ -198,7 +198,7 @@ class LineExtraction:
         P_begin, P_finish = start_index - 1, end_index + 1
         
         # Extend forward
-        while P_finish <= self.NP and self.dis_point2line(self.LASERPOINTS[P_finish], line_params) < self.EPSILON and np.linalg.norm(self.LASERPOINTS[P_finish] - self.LASERPOINTS[P_finish - 1]) < self.Kappa:
+        while P_finish <= self.NP and self.dis_point2line(self.LASERPOINTS[P_finish], line_params) < self.EPSILON:
             line_params, mean, cov, points_of_line = self.update_fit(points_of_line, self.LASERPOINTS[P_finish], mean, cov, n)
             n += 1
             P_finish += 1
@@ -209,7 +209,7 @@ class LineExtraction:
         line_params = self.odr_fit(points_of_line)
         
         # Extend backward
-        while P_begin >= 0 and self.dis_point2line(self.LASERPOINTS[P_begin], line_params) < self.EPSILON and np.linalg.norm(self.LASERPOINTS[P_begin] - self.LASERPOINTS[P_begin + 1]) < self.Kappa:
+        while P_begin >= 0 and self.dis_point2line(self.LASERPOINTS[P_begin], line_params) < self.EPSILON:
             line_params, mean, cov, points_of_line = self.update_fit(points_of_line, self.LASERPOINTS[P_begin], mean, cov, n)
             n += 1
             P_begin -= 1
@@ -359,6 +359,8 @@ class LineExtraction:
         # Update LINE_SEGMENTS with merged results
         self.LINE_SEGMENTS = merged
         return self.LINE_SEGMENTS
+    
+
     
     def filter_short_segments(self):
         """
