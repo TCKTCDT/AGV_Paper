@@ -7,69 +7,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from algorithms.src.line_extraction import LineExtraction
-
-
-def read_lidar_data(filepath):
-    """
-    Đọc dữ liệu LIDAR từ file scan{i}.txt
-    
-    Returns:
-        tuple: (distances, angles) - mảng numpy chứa khoảng cách và góc
-    """
-    angles = []
-    distances = []
-    
-    with open(filepath, 'r') as f:
-        for line in f:
-            line = line.strip()
-            # Bỏ qua dòng comment và dòng trống
-            if not line or line.startswith('#'):
-                continue
-            
-            parts = line.split()
-            if len(parts) >= 2:
-                try:
-                    angle = float(parts[0])
-                    distance = float(parts[1])
-                    if distance < 6000:
-                        angles.append(np.radians(angle))  # Chuyển từ độ sang radian
-                        distances.append(distance)
-                except ValueError:
-                    continue
-    
-    return np.array(distances), np.array(angles)
-
-
-def read_lidar_data_matlab(filepath):
-    """
-    Đọc dữ liệu LIDAR từ file scan{i}.txt
-    
-    Returns:
-        tuple: (distances, angles) - mảng numpy chứa khoảng cách và góc
-    """
-    angles = []
-    distances = []
-    
-    with open(filepath, 'r') as f:
-        for line in f:
-            line = line.strip()
-            # Bỏ qua dòng comment và dòng trống
-            if not line or line.startswith('#'):
-                continue
-            
-            parts = line.split()
-            if len(parts) >= 2:
-                try:
-                    angle = float(parts[0])
-                    distance = float(parts[1])
-                    if distance < 6000:
-                        angles.append(np.radians(angle))  # Chuyển từ độ sang radian
-                        distances.append(distance)
-                except ValueError:
-                    continue
-    
-    return np.array(distances), np.array(angles)
-
+from data.data_loader import load_data_file
 
 def plot_results(line_extractor, line_endpoints, distances, angles, robot_position):
     """
@@ -110,9 +48,9 @@ def plot_results(line_extractor, line_endpoints, distances, angles, robot_positi
         
         # Hiển thị số điểm ở giữa đoạn thẳng
         mid_x, mid_y = (x1 + x2) / 2, (y1 + y2) / 2
-        # ax2.text(mid_x, mid_y, f'{num_points}', fontsize=8, 
-        #         bbox=dict(boxstyle='round,pad=0.3', facecolor=color, alpha=0.7),
-        #         ha='center', va='center')
+        ax2.text(mid_x, mid_y, f'{num_points}', fontsize=8, 
+                bbox=dict(boxstyle='round,pad=0.3', facecolor=color, alpha=0.7),
+                ha='center', va='center')
 
     ax2.set_title('Detected Line Segments (with point count)', fontsize=14, fontweight='bold')
     ax2.set_xlabel('X (mm)')
@@ -134,10 +72,10 @@ def run_line_extraction_test():
     Chạy thuật toán line extraction với dữ liệu từ scan50.txt
     """
     # Đường dẫn file dữ liệu (static data)
-    # data_path = Path(__file__).parent.parent / "data" / "static_data" / "scan25.txt"
+    data_path = Path(__file__).parent.parent / "data" / "static_data" / "scan15.txt"
     
     # real data
-    data_path = Path(__file__).parent.parent / "data" / "real_data" / "lidar_scan_1.txt"
+    # data_path = Path(__file__).parent.parent / "data" / "real_data" / "lidar_scan_4.txt"
 
     if not data_path.exists():
         print(f"Lỗi: File {data_path} không tồn tại")
@@ -146,7 +84,8 @@ def run_line_extraction_test():
     print(f"Đang đọc dữ liệu từ: {data_path}")
     
     # Đọc dữ liệu LIDAR
-    distances, angles = read_lidar_data_matlab(data_path)
+    data = load_data_file(data_path)
+    distances, angles = data[:, 1], data[:, 0]
     print(f"Đã đọc {len(distances)} điểm từ file")
     
     # Vị trí robot (gốc tọa độ)
@@ -229,6 +168,13 @@ def run_line_extraction_test():
     print("="*60)
     line_endpoints = line_extractor.generate()
     print(f"Tạo {len(line_endpoints)} endpoint")
+    
+    for idx, line in enumerate(line_extractor.LINE_SEGMENTS):
+        a, b, c = line['line_params']
+        if a < 0:
+            a, b, c = -a, -b, -c
+            line['line_params'] = (a, b, c)
+    
     
     # In kết quả
     print("\n" + "="*60)

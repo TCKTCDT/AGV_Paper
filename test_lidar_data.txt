@@ -1,0 +1,9 @@
+% LIDAR Scan Data - Test File
+% Format: [Angle(degrees) Distance(mm)]
+% Total points: 5
+% Timestamp: 2025-11-13 10:00:00
+0.000 1500.0
+90.500 2000.0
+180.000 1800.0
+270.300 2200.0
+359.700 1600.0
